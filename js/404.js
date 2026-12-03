@@ -1,13 +1,7 @@
 // Page 404 : même réseau de points que l'accueil (en pause si l'utilisateur limite les animations).
+// Chaque expérience et chaque catégorie a sa propre page (scripts/build-pages.mjs) : une adresse
+// qui arrive ici n'existe vraiment pas, elle garde donc son code 404 (pas de redirection).
 (function () {
-  // Les routes de l'application (/experience/…, /categorie/…) sont réécrites vers index.html par _redirects.
-  // Si un ancien lien arrive malgré tout ici, on le confie au routeur de l'accueil.
-  var path = location.pathname;
-  if (/^\/(experience|categorie)\/[\w-]+\/?$/.test(path)) {
-    try { sessionStorage.setItem('redirect', path); } catch (e) { /* ignoré */ }
-    location.replace('/');
-    return;
-  }
   var c = document.getElementById('c'), g = c.getContext('2d'), pts = [];
   var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches, running = false;
   function resize() { c.width = innerWidth; c.height = innerHeight; }

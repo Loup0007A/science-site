@@ -15,9 +15,17 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const JS_TYPES = new Set(['', 'text/javascript', 'application/javascript', 'module']);
 
+// Toutes les pages HTML, y compris celles générées dans experience/ et categorie/
+function htmlFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap(d =>
+    d.name.startsWith('.') || d.name === 'node_modules' ? []
+      : d.isDirectory() ? htmlFiles(join(dir, d.name))
+      : d.name.endsWith('.html') ? [join(dir, d.name)] : []).sort();
+}
+
 const hashes = new Set();
-for (const file of readdirSync(ROOT).filter(f => f.endsWith('.html')).sort()) {
-  const html = readFileSync(join(ROOT, file), 'utf8');
+for (const file of htmlFiles(ROOT)) {
+  const html = readFileSync(file, 'utf8');
   for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
     const attrs = m[1];
     if (/(?:^|\s)src\s*=/i.test(attrs)) continue; // script externe : couvert par 'strict-dynamic'
