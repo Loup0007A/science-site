@@ -1,5 +1,7 @@
 # Configuration Netlify
 [build]
   publish = "."
-  # Recalcule les empreintes SHA-256 des scripts inline et réécrit _headers (CSP stricte).
-  command = "node scripts/build-headers.mjs"
+  # 1. Génère une page HTML par expérience et par catégorie (balise canonique propre) + _redirects.
+  # 2. Recalcule les empreintes SHA-256 des scripts inline et réécrit _headers (CSP stricte).
+  # Les fichiers générés sont aussi versionnés : le site fonctionne même sans étape de build.
+  command = "node scripts/build-pages.mjs && node scripts/build-headers.mjs"

@@ -275,7 +275,12 @@ function chargeField(canvas, ctx, charges, o = {}) {
 ══════════════════════════════════════════════════════════ */
 const SITE = 'https://nexploria-2.netlify.app';
 const DEFAULT_TITLE = 'Nexploria — Laboratoire de Science Interactive';
-const DEFAULT_DESC = document.querySelector('meta[name="description"]').content;
+// Balises de l'accueil, rétablies quand on revient à « / ». Elles sont écrites ici (et non lues
+// dans la page) car chaque page d'expérience ou de catégorie a ses propres balises dans son HTML.
+// scripts/build-pages.mjs vérifie qu'elles restent identiques à celles de index.html.
+const DEFAULT_DESC = 'Nexploria : explorez 100 expériences scientifiques interactives — fractales, automates cellulaires, chaos, morphogenèse, champs électromagnétiques, art génératif et bien plus. Sans installation, dans votre navigateur.';
+const DEFAULT_OG_DESC = '100 expériences scientifiques interactives : fractales, particules, ondes, chaos, morphogenèse. Tout dans votre navigateur, sans installation.';
+const DEFAULT_TW_DESC = '100 expériences scientifiques interactives dans votre navigateur.';
 
 // ── Thème ──
 const themeBtn = $('theme-btn');
@@ -422,6 +427,8 @@ function applyFilters() {
 }
 function setFilter(f) {
   activeFilter = f;
+  const h = $('exp-h2');
+  if (h) h.textContent = f !== 'all' && CAT_META[f] ? CAT_META[f].title : 'Expériences';
   chips.forEach(ch => {
     const on = ch.dataset.filter === f;
     ch.classList.toggle('active', on);
@@ -609,7 +616,11 @@ function openExp(id, opts = {}) {
       else { history.pushState({ path }, '', '/' + path); openedByPush = true; }
     }
     setMeta(expTitle(id), expDesc(id), path);
-    setBreadcrumb([{ name: 'Expériences', path: '#experiences' }, { name: expTitle(id), path }]);
+    const cat = (cardOf(id)?.dataset.cats || '').split(' ').find(k => CAT_SLUGS[k]);
+    setBreadcrumb([
+      ...(cat ? [{ name: CAT_META[cat].title, path: 'categorie/' + CAT_SLUGS[cat] }] : []),
+      { name: expTitle(id), path },
+    ]);
   }
   $('close-btn').focus({ preventScroll: true });
 }
@@ -704,7 +715,9 @@ function renderRelated(id) {
   const panel = document.createElement('nav');
   panel.id = 'related-panel'; panel.className = 'related-panel';
   panel.setAttribute('aria-labelledby', 'related-title');
-  const h = document.createElement('h3'); h.id = 'related-title'; h.className = 'related-title'; h.textContent = 'Expériences liées';
+  // Un niveau sous le titre de l'expérience (h1 sur une page d'expérience, h2 sur l'accueil)
+  const lvl = Math.min(6, (+$('modal-title-el').tagName.slice(1) || 2) + 1);
+  const h = document.createElement('h' + lvl); h.id = 'related-title'; h.className = 'related-title'; h.textContent = 'Expériences liées';
   const list = document.createElement('div'); list.className = 'related-list';
   for (const rid of ids) {
     const a = document.createElement('a');
@@ -742,9 +755,12 @@ function resetMeta() {
   document.title = DEFAULT_TITLE;
   setMetaContent('meta[name="description"]', DEFAULT_DESC);
   setMetaContent('meta[property="og:title"]', DEFAULT_TITLE);
+  setMetaContent('meta[property="og:description"]', DEFAULT_OG_DESC);
   setMetaContent('meta[property="og:url"]', SITE + '/');
   setMetaContent('meta[name="twitter:title"]', DEFAULT_TITLE);
+  setMetaContent('meta[name="twitter:description"]', DEFAULT_TW_DESC);
   document.querySelector('link[rel="canonical"]').href = SITE + '/';
+  removePageLd();
 }
 function applyCategoryMeta(f) {
   const m = CAT_META[f]; if (!m) return;
@@ -752,9 +768,17 @@ function applyCategoryMeta(f) {
   setMeta(m.title, m.desc, path);
   setBreadcrumb([{ name: m.title, path }]);
 }
+// Données structurées écrites dans le HTML d'une page d'expérience ou de catégorie
+// (scripts/build-pages.mjs) : valables tant qu'on reste sur cette page.
+function removePageLd() { const s = $('ld-page'); if (s) s.remove(); }
 let breadcrumbEl = null;
 function setBreadcrumb(items) {
   clearBreadcrumb();
+  const ld = $('ld-page');
+  if (ld) {
+    if (ld.dataset.path === items[items.length - 1].path) return; // déjà décrit par le HTML
+    ld.remove();
+  }
   breadcrumbEl = document.createElement('script');
   breadcrumbEl.type = 'application/ld+json';
   breadcrumbEl.text = ttPolicy.createScript(JSON.stringify({
@@ -770,7 +794,7 @@ function setBreadcrumb(items) {
 function clearBreadcrumb() { if (breadcrumbEl) { breadcrumbEl.remove(); breadcrumbEl = null; } }
 
 function route(path, opts = {}) {
-  const clean = String(path).replace(/^\//, '').replace(/\/$/, '');
+  const clean = String(path).replace(/^\//, '').replace(/\/$/, '').replace(/\.html$/, '');
   const [kind, slug] = clean.split('/');
   if (kind === 'experience' && ID_OF_SLUG[slug]) {
     openExp(ID_OF_SLUG[slug], { push: opts.push });
@@ -907,8 +931,10 @@ if (nlForm) nlForm.addEventListener('submit', async e => {
   try { stored = sessionStorage.getItem('redirect'); sessionStorage.removeItem('redirect'); } catch (e) { /* ignoré */ }
   const path = stored || location.pathname;
   if (/^\/(experience|categorie)\//.test(path)) {
-    if (stored) history.replaceState({}, '', path);
-    route(path, { push: false });
+    // Adresse propre (sans .html ni barre finale), comme la balise canonique de la page
+    const clean = path.replace(/\.html$/, '').replace(/\/$/, '');
+    if (stored || clean !== location.pathname) history.replaceState({}, '', clean + location.search + location.hash);
+    route(clean, { push: false });
   }
   // Recherche via l'URL (?q=…), annoncée aux moteurs dans les données structurées (SearchAction)
   const q = new URLSearchParams(location.search).get('q');
